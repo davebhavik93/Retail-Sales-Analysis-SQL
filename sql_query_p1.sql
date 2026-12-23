@@ -1,227 +1,224 @@
--- SQL Retail Sales Analysis - P1
-CREATE DATABASE sql_project_p2;
+/*
+Retail Sales Analysis | PostgreSQL
+Create a database first (for example: retail_sales_db), then run this script in it.
 
+Workflow:
+1. Run the staging-table section.
+2. Import the CSV into retail_sales_staging (see README for the exact psql \copy command).
+3. Run the remaining sections. The raw staging table is retained for auditability.
+*/
 
--- Create TABLE
-DROP TABLE IF EXISTS retail_sales;
-CREATE TABLE retail_sales
-            (
-                transaction_id INT PRIMARY KEY,	
-                sale_date DATE,	 
-                sale_time TIME,	
-                customer_id	INT,
-                gender	VARCHAR(15),
-                age	INT,
-                category VARCHAR(15),	
-                quantity	INT,
-                price_per_unit FLOAT,	
-                cogs	FLOAT,
-                total_sale FLOAT
-            );
+-- 1. RAW STAGING TABLE
+-- Source CSV headers include transactions_id and the source typo quantiy.
+-- TEXT staging columns safely preserve blank fields during import.
+DROP TABLE IF EXISTS retail_sales_staging;
+CREATE TABLE retail_sales_staging (
+    transactions_id TEXT,
+    sale_date TEXT,
+    sale_time TEXT,
+    customer_id TEXT,
+    gender TEXT,
+    age TEXT,
+    category TEXT,
+    quantiy TEXT,
+    price_per_unit TEXT,
+    cogs TEXT,
+    total_sale TEXT
+);
 
-SELECT * FROM retail_sales
-LIMIT 10
+-- Import after creating the staging table.
+-- Run in psql from the directory containing the CSV:
+-- \copy retail_sales_staging FROM 'SQL - Retail Sales Analysis_utf .csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8');
 
-
-    
-
-SELECT 
-    COUNT(*) 
-FROM retail_sales
-
--- Data Cleaning
-SELECT * FROM retail_sales
-WHERE transactions_id IS NULL
-
-SELECT * FROM retail_sales
-WHERE sale_date IS NULL
-
-SELECT * FROM retail_sales
-WHERE sale_time IS NULL
-
-SELECT * FROM retail_sales
-WHERE 
-    transaction_id IS NULL
-    OR
-    sale_date IS NULL
-    OR 
-    sale_time IS NULL
-    OR
-    gender IS NULL
-    OR
-    category IS NULL
-    OR
-    quantity IS NULL
-    OR
-    cogs IS NULL
-    OR
-    total_sale IS NULL;
-    
--- 
-DELETE FROM retail_sales
-WHERE 
-    transaction_id IS NULL
-    OR
-    sale_date IS NULL
-    OR 
-    sale_time IS NULL
-    OR
-    gender IS NULL
-    OR
-    category IS NULL
-    OR
-    quantity IS NULL
-    OR
-    cogs IS NULL
-    OR
-    total_sale IS NULL;
-    
--- Data Exploration
-
--- How many sales we have?
-SELECT COUNT(*) as total_sale FROM retail_sales
-
--- How many uniuque customers we have ?
-
-SELECT COUNT(DISTINCT customer_id) as total_sale FROM retail_sales
-
-
-
-SELECT DISTINCT category FROM retail_sales
-
-
--- Data Analysis & Business Key Problems & Answers
-
--- My Analysis & Findings
--- Q.1 Write a SQL query to retrieve all columns for sales made on '2022-11-05
--- Q.2 Write a SQL query to retrieve all transactions where the category is 'Clothing' and the quantity sold is more than 10 in the month of Nov-2022
--- Q.3 Write a SQL query to calculate the total sales (total_sale) for each category.
--- Q.4 Write a SQL query to find the average age of customers who purchased items from the 'Beauty' category.
--- Q.5 Write a SQL query to find all transactions where the total_sale is greater than 1000.
--- Q.6 Write a SQL query to find the total number of transactions (transaction_id) made by each gender in each category.
--- Q.7 Write a SQL query to calculate the average sale for each month. Find out best selling month in each year
--- Q.8 Write a SQL query to find the top 5 customers based on the highest total sales 
--- Q.9 Write a SQL query to find the number of unique customers who purchased items from each category.
--- Q.10 Write a SQL query to create each shift and number of orders (Example Morning <=12, Afternoon Between 12 & 17, Evening >17)
-
-
-
- -- Q.1 Write a SQL query to retrieve all columns for sales made on '2022-11-05
-
-SELECT *
-FROM retail_sales
-WHERE sale_date = '2022-11-05';
-
-
--- Q.2 Write a SQL query to retrieve all transactions where the category is 'Clothing' and the quantity sold is more than 4 in the month of Nov-2022
-
-SELECT 
-  *
-FROM retail_sales
-WHERE 
-    category = 'Clothing'
-    AND 
-    TO_CHAR(sale_date, 'YYYY-MM') = '2022-11'
-    AND
-    quantity >= 4
-
-
--- Q.3 Write a SQL query to calculate the total sales (total_sale) for each category.
-
-SELECT 
-    category,
-    SUM(total_sale) as net_sale,
-    COUNT(*) as total_orders
-FROM retail_sales
-GROUP BY 1
-
--- Q.4 Write a SQL query to find the average age of customers who purchased items from the 'Beauty' category.
+-- 2. DATA QUALITY REVIEW
+SELECT COUNT(*) AS raw_row_count FROM retail_sales_staging;
 
 SELECT
-    ROUND(AVG(age), 2) as avg_age
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(transactions_id), '') IS NULL) AS missing_transaction_id,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(sale_date), '') IS NULL) AS missing_sale_date,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(sale_time), '') IS NULL) AS missing_sale_time,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(customer_id), '') IS NULL) AS missing_customer_id,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(age), '') IS NULL) AS missing_age,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(quantiy), '') IS NULL) AS missing_quantity,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(price_per_unit), '') IS NULL) AS missing_price,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(cogs), '') IS NULL) AS missing_cogs,
+    COUNT(*) FILTER (WHERE NULLIF(BTRIM(total_sale), '') IS NULL) AS missing_total_sale
+FROM retail_sales_staging;
+
+-- Inspect rows missing fields needed for sales analysis.
+-- Age is nullable: a missing age should not discard an otherwise valid sale.
+SELECT *
+FROM retail_sales_staging
+WHERE NULLIF(BTRIM(transactions_id), '') IS NULL
+   OR NULLIF(BTRIM(sale_date), '') IS NULL
+   OR NULLIF(BTRIM(sale_time), '') IS NULL
+   OR NULLIF(BTRIM(customer_id), '') IS NULL
+   OR NULLIF(BTRIM(gender), '') IS NULL
+   OR NULLIF(BTRIM(category), '') IS NULL
+   OR NULLIF(BTRIM(quantiy), '') IS NULL
+   OR NULLIF(BTRIM(price_per_unit), '') IS NULL
+   OR NULLIF(BTRIM(cogs), '') IS NULL
+   OR NULLIF(BTRIM(total_sale), '') IS NULL;
+
+-- 3. CLEAN ANALYTICS TABLE
+-- Rebuild this table after each fresh staging import.
+-- Incomplete core sales records are excluded; missing age is retained as NULL.
+DROP TABLE IF EXISTS retail_sales;
+CREATE TABLE retail_sales (
+    transaction_id BIGINT PRIMARY KEY,
+    sale_date DATE NOT NULL,
+    sale_time TIME NOT NULL,
+    customer_id BIGINT NOT NULL,
+    gender VARCHAR(15) NOT NULL,
+    age INTEGER,
+    category VARCHAR(35) NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    price_per_unit NUMERIC(12,2) NOT NULL,
+    cogs NUMERIC(12,2) NOT NULL,
+    total_sale NUMERIC(12,2) NOT NULL
+);
+
+INSERT INTO retail_sales (
+    transaction_id, sale_date, sale_time, customer_id, gender,
+    age, category, quantity, price_per_unit, cogs, total_sale
+)
+SELECT
+    BTRIM(transactions_id)::BIGINT,
+    BTRIM(sale_date)::DATE,
+    BTRIM(sale_time)::TIME,
+    BTRIM(customer_id)::BIGINT,
+    BTRIM(gender),
+    NULLIF(BTRIM(age), '')::INTEGER,
+    BTRIM(category),
+    BTRIM(quantiy)::INTEGER,
+    BTRIM(price_per_unit)::NUMERIC(12,2),
+    BTRIM(cogs)::NUMERIC(12,2),
+    BTRIM(total_sale)::NUMERIC(12,2)
+FROM retail_sales_staging
+WHERE NULLIF(BTRIM(transactions_id), '') IS NOT NULL
+  AND NULLIF(BTRIM(sale_date), '') IS NOT NULL
+  AND NULLIF(BTRIM(sale_time), '') IS NOT NULL
+  AND NULLIF(BTRIM(customer_id), '') IS NOT NULL
+  AND NULLIF(BTRIM(gender), '') IS NOT NULL
+  AND NULLIF(BTRIM(category), '') IS NOT NULL
+  AND NULLIF(BTRIM(quantiy), '') IS NOT NULL
+  AND NULLIF(BTRIM(price_per_unit), '') IS NOT NULL
+  AND NULLIF(BTRIM(cogs), '') IS NOT NULL
+  AND NULLIF(BTRIM(total_sale), '') IS NOT NULL;
+
+CREATE INDEX idx_retail_sales_date ON retail_sales(sale_date);
+CREATE INDEX idx_retail_sales_customer ON retail_sales(customer_id);
+CREATE INDEX idx_retail_sales_category ON retail_sales(category);
+
+-- Confirm the cleaned dataset.
+SELECT COUNT(*) AS clean_transaction_count FROM retail_sales;
+SELECT COUNT(DISTINCT customer_id) AS unique_customers FROM retail_sales;
+SELECT DISTINCT category FROM retail_sales ORDER BY category;
+
+-- 4. BUSINESS ANALYSIS
+
+-- Q1. Transactions recorded on November 5, 2022.
+SELECT *
 FROM retail_sales
-WHERE category = 'Beauty'
+WHERE sale_date = DATE '2022-11-05'
+ORDER BY sale_time;
 
+-- Q2. Clothing transactions with more than four units in November 2022.
+SELECT *
+FROM retail_sales
+WHERE category = 'Clothing'
+  AND sale_date >= DATE '2022-11-01'
+  AND sale_date < DATE '2022-12-01'
+  AND quantity > 4
+ORDER BY sale_date, sale_time;
 
--- Q.5 Write a SQL query to find all transactions where the total_sale is greater than 1000.
-
-SELECT * FROM retail_sales
-WHERE total_sale > 1000
-
-
--- Q.6 Write a SQL query to find the total number of transactions (transaction_id) made by each gender in each category.
-
-SELECT 
+-- Q3. Revenue and transaction count by category.
+SELECT
     category,
-    gender,
-    COUNT(*) as total_trans
-FROM retail_sales
-GROUP 
-    BY 
-    category,
-    gender
-ORDER BY 1
-
-
--- Q.7 Write a SQL query to calculate the average sale for each month. Find out best selling month in each year
-
-SELECT 
-       year,
-       month,
-    avg_sale
-FROM 
-(    
-SELECT 
-    EXTRACT(YEAR FROM sale_date) as year,
-    EXTRACT(MONTH FROM sale_date) as month,
-    AVG(total_sale) as avg_sale,
-    RANK() OVER(PARTITION BY EXTRACT(YEAR FROM sale_date) ORDER BY AVG(total_sale) DESC) as rank
-FROM retail_sales
-GROUP BY 1, 2
-) as t1
-WHERE rank = 1
-    
--- ORDER BY 1, 3 DESC
-
--- Q.8 Write a SQL query to find the top 5 customers based on the highest total sales 
-
-SELECT 
-    customer_id,
-    SUM(total_sale) as total_sales
-FROM retail_sales
-GROUP BY 1
-ORDER BY 2 DESC
-LIMIT 5
-
--- Q.9 Write a SQL query to find the number of unique customers who purchased items from each category.
-
-
-SELECT 
-    category,    
-    COUNT(DISTINCT customer_id) as cnt_unique_cs
+    SUM(total_sale) AS total_revenue,
+    COUNT(*) AS transaction_count,
+    ROUND(AVG(total_sale), 2) AS average_transaction_value
 FROM retail_sales
 GROUP BY category
+ORDER BY total_revenue DESC;
 
-
-
--- Q.10 Write a SQL query to create each shift and number of orders (Example Morning <12, Afternoon Between 12 & 17, Evening >17)
-
-WITH hourly_sale
-AS
-(
-SELECT *,
-    CASE
-        WHEN EXTRACT(HOUR FROM sale_time) < 12 THEN 'Morning'
-        WHEN EXTRACT(HOUR FROM sale_time) BETWEEN 12 AND 17 THEN 'Afternoon'
-        ELSE 'Evening'
-    END as shift
+-- Q4. Average known customer age for Beauty transactions.
+SELECT ROUND(AVG(age), 1) AS average_customer_age
 FROM retail_sales
+WHERE category = 'Beauty' AND age IS NOT NULL;
+
+-- Q5. High-value transactions above $1,000.
+SELECT *
+FROM retail_sales
+WHERE total_sale > 1000
+ORDER BY total_sale DESC;
+
+-- Q6. Transaction count and revenue by category and gender.
+SELECT
+    category,
+    gender,
+    COUNT(*) AS transaction_count,
+    SUM(total_sale) AS total_revenue
+FROM retail_sales
+GROUP BY category, gender
+ORDER BY category, gender;
+
+-- Q7. Highest-revenue month in each year.
+WITH monthly_sales AS (
+    SELECT DATE_TRUNC('month', sale_date)::DATE AS sales_month,
+           SUM(total_sale) AS monthly_revenue
+    FROM retail_sales
+    GROUP BY DATE_TRUNC('month', sale_date)
+),
+ranked_months AS (
+    SELECT sales_month, monthly_revenue,
+           RANK() OVER (
+               PARTITION BY EXTRACT(YEAR FROM sales_month)
+               ORDER BY monthly_revenue DESC
+           ) AS revenue_rank
+    FROM monthly_sales
 )
-SELECT 
-    shift,
-    COUNT(*) as total_orders    
-FROM hourly_sale
-GROUP BY shift
+SELECT sales_month, monthly_revenue
+FROM ranked_months
+WHERE revenue_rank = 1
+ORDER BY sales_month;
 
--- End of project
+-- Q8. Top five customers by total revenue.
+SELECT customer_id,
+       SUM(total_sale) AS customer_revenue,
+       COUNT(*) AS transaction_count
+FROM retail_sales
+GROUP BY customer_id
+ORDER BY customer_revenue DESC
+LIMIT 5;
 
+-- Q9. Unique customers by category.
+SELECT category, COUNT(DISTINCT customer_id) AS unique_customers
+FROM retail_sales
+GROUP BY category
+ORDER BY unique_customers DESC;
+
+-- Q10. Transactions by time-of-day shift.
+WITH transactions_by_shift AS (
+    SELECT CASE
+        WHEN sale_time < TIME '12:00' THEN 'Morning'
+        WHEN sale_time < TIME '17:00' THEN 'Afternoon'
+        ELSE 'Evening'
+    END AS sales_shift
+    FROM retail_sales
+)
+SELECT sales_shift, COUNT(*) AS transaction_count
+FROM transactions_by_shift
+GROUP BY sales_shift
+ORDER BY CASE sales_shift
+    WHEN 'Morning' THEN 1
+    WHEN 'Afternoon' THEN 2
+    ELSE 3
+END;
+
+-- 5. RECONCILIATION CHECK
+SELECT COUNT(*) AS transaction_count,
+       SUM(total_sale) AS total_revenue,
+       ROUND(AVG(total_sale), 2) AS average_transaction_value,
+       COUNT(DISTINCT customer_id) AS unique_customers
+FROM retail_sales;
