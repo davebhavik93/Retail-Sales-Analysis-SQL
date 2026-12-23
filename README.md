@@ -83,9 +83,8 @@ These are descriptive results from this dataset, not forecasts or causal conclus
 
 **Note:** `\copy` is a psql client command, not standard SQL. In pgAdmin, use Import/Export to load the CSV into the staging table instead.
 
-## Limitations and next steps
+## Limitations
 
 - The dataset does not include inventory, promotions, store locations or customer acquisition costs.
 - Missing age values are not imputed.
 - The analysis is descriptive and does not establish why sales changed.
-- A useful next step would be to build a Power BI dashboard from the cleaned results and add inventory or promotion data for deeper analysis.
